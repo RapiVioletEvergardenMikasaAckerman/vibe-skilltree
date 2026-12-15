@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vibe Coding 技能树 v3</title>
+<style>
+:root {
+  --bg: #0b1020;
+  --surface: #141c33;
+  --surface-2: #1b2440;
+  --text: #e8ecf8;
+  --text-dim: #93a0c0;
+  --accent: #ffc857;
+  --accent-hi: #ffe6a8;
+  --accent-lo: #ff9a52;
+  --accent-glow: rgba(255, 200, 87, 0.55);
+  --accent-soft: #7fe3d0;
+  --line: #2c3654;
+  --locked: #39425f;
+  --orb-size: 64px;
+}
+/* 三套主题：只换强调色，结构不动 */
+body[data-theme="cyan"] { --accent: #5eead4; --accent-hi: #a7f3d0; --accent-lo: #38bdf8; --accent-glow: rgba(94, 234, 212, 0.55); --accent-soft: #ffc857; }
+body[data-theme="violet"] { --accent: #c4b5fd; --accent-hi: #e9d5ff; --accent-lo: #f472b6; --accent-glow: rgba(196, 181, 253, 0.55); --accent-soft: #7fe3d0; }
+body[data-theme="gold"] { --accent: #ffc857; --accent-hi: #ffe6a8; --accent-lo: #ff9a52; --accent-glow: rgba(255, 200, 87, 0.55); --accent-soft: #7fe3d0; }
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  min-height: 100vh;
+}
+
+.app { max-width: 1240px; margin: 0 auto; padding: 22px 20px 60px; }
+header { text-align: center; margin-bottom: 14px; }
+h1 {
+  margin: 0 0 12px;
+  font-size: clamp(20px, 3.5vw, 30px);
+  letter-spacing: 1px;
+  color: var(--accent);
+  text-shadow: 0 0 18px var(--accent-glow);
+}
+
+.progress-box { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+#progress-text { font-size: 14px; }
+.progress-track {
+  width: min(360px, 80vw); height: 9px;
+  background: var(--surface); border-radius: 6px; overflow: hidden;
+  border: 1px solid var(--line);
+}
+.progress-fill {
+  height: 100%; width: 0;
+  background: linear-gradient(90deg, var(--accent), var(--accent-lo));
+  box-shadow: 0 0 10px var(--accent-glow);
+  transition: width 0.4s ease;
+}
+
+.toolbar { display: flex; justify-content: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+button {
+  font-family: inherit; font-size: 12px; cursor: pointer;
+  background: var(--surface-2); color: var(--text-dim);
+  border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 12px; transition: all 0.2s ease;
+}
+button:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+button:disabled { cursor: not-allowed; opacity: 0.45; }
+button.primary { color: #4a3300; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+button.primary:hover:not(:disabled) { color: #4a3300; filter: brightness(1.1); }
+
+/* 段位勋章栏 */
+/* 下一个目标提示：告诉玩家现在能点亮谁 */
+.next-goal {
+  margin: 12px auto 0; padding: 9px 16px;
+  max-width: 520px; border-radius: 10px;
+  background: rgba(255, 200, 87, 0.08);
+  border: 1px solid var(--accent);
+  font-size: 13px; color: var(--accent);
+  line-height: 1.6;
+}
+.next-goal.done { border-color: var(--accent-soft); color: var(--accent-soft); background: rgba(127, 227, 208, 0.08); }
+
+/* 主题切换按钮 */
+.theme-bar { display: flex; justify-content: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.theme-dot {
+  width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
+  border: 2px solid transparent; padding: 0; transition: transform 0.2s ease;
+}
+.theme-dot:hover { transform: scale(1.15); }
+.theme-dot.active { border-color: var(--text); }
+.theme-label { font-size: 11px; color: var(--text-dim); align-self: center; margin-right: 2px; }
+
+.ranks {
+  display: flex; justify-content: center; gap: clamp(6px, 1.6vw, 18px);
+  flex-wrap: wrap; margin: 16px 0 18px;
+}
+.rank {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  min-width: 62px; padding: 8px 6px;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; opacity: 0.55;
+  transition: all 0.35s ease;
+}
+.rank.earned {
+  opacity: 1;
+  border-color: var(--accent);
+  background: rgba(255, 200, 87, 0.08);
+  box-shadow: 0 0 16px rgba(255, 200, 87, 0.18);
+}
+.rank-icon { font-size: 22px; filter: grayscale(1); transition: filter 0.35s ease; }
+.rank.earned .rank-icon { filter: none; }
+.rank-name { font-size: 11px; color: var(--text-dim); }
+.rank.earned .rank-name { color: var(--accent); font-weight: 700; }
+.rank-count { font-size: 10px; color: var(--text-dim); }
+
+/* 桌面画布（宽屏） */
+.stage { position: relative; width: 100%; overflow: hidden; }
+.canvas {
+  position: absolute; top: 0; left: 0;
+  width: 1160px; height: 800px;
+  transform-origin: top left;
+}
+.links { position: absolute; top: 0; left: 0; z-index: 1; }
+.link { stroke: var(--line); stroke-width: 2; fill: none; }
+.link.active { stroke: var(--accent); stroke-width: 2.5; filter: drop-shadow(0 0 4px var(--accent-glow)); }
+.guide { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 7; opacity: 0.5; }
+
+.stage-label {
+  position: absolute; top: 22px; width: 180px;
+  transform: translateX(-50%); text-align: center;
+  font-size: 12px; letter-spacing: 0.5px; color: var(--accent-soft); z-index: 2;
+}
+
+.node {
+  position: absolute; width: 132px;
+  transform: translate(-50%, -32px);
+  text-align: center; z-index: 2; user-select: none; cursor: pointer;
+}
+.orb {
+  width: var(--orb-size); height: var(--orb-size); margin: 0 auto;
+  border-radius: 50%; border: 2px solid var(--locked); background: var(--surface);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 700; color: var(--text-dim);
+  transition: transform 0.25s ease, background 0.3s ease, border-color 0.3s ease, opacity 0.3s ease;
+}
+.orb::after { content: attr(data-idx); }
+.node-name {
+  margin-top: 8px; min-height: 34px; font-size: 12px; line-height: 1.4;
+  color: var(--text); word-break: break-all;
+}
+
+.node.locked .orb, .node.locked .node-name { opacity: 0.5; }
+.node.available .orb {
+  border-color: var(--accent-soft); color: var(--accent-soft);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+.node.available:hover .orb { transform: scale(1.1); }
+.node.available .node-name { color: var(--accent-soft); }
+@keyframes breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(127, 227, 208, 0.35); }
+  50% { box-shadow: 0 0 0 10px rgba(127, 227, 208, 0); }
+}
+.node.done .orb {
+  border-color: var(--accent);
+  background: radial-gradient(circle at 35% 30%, var(--accent-hi), var(--accent) 72%);
+  color: #2a1f00;
+  box-shadow: 0 0 20px var(--accent-glow), inset 0 -3px 6px rgba(0, 0, 0, 0.22);
+}
+.node.done .orb::after { content: "\2713"; font-size: 24px; }
+.node.done .node-name { color: var(--accent); }
+
+@keyframes pop {
+  0% { transform: scale(1); } 45% { transform: scale(1.28); } 100% { transform: scale(1); }
+}
+.orb.pop { animation: pop 0.35s ease; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); }
+}
+.node.shake .orb { animation: shake 0.3s ease; }
+
+/* 手机竖排（窄屏） */
+#mobile-wrap { display: none; }
+.mobile-stage {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 12px; padding: 14px; margin-bottom: 12px;
+}
+.mobile-stage-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
+}
+.mobile-stage-title { font-size: 13px; color: var(--accent-soft); font-weight: 700; }
+.mobile-stage-rank { font-size: 11px; color: var(--text-dim); }
+.mobile-stage-rank.earned { color: var(--accent); }
+.mobile-node {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 6px; border-radius: 8px; cursor: pointer;
+  transition: background 0.2s ease;
+}
+.mobile-node:hover { background: var(--surface-2); }
+.mini-orb {
+  flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%;
+  border: 2px solid var(--locked); display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: var(--text-dim);
+}
+.mini-orb::after { content: attr(data-idx); }
+.mobile-node.locked .mini-orb, .mobile-node.locked .m-name { opacity: 0.5; }
+.mobile-node.available .mini-orb { border-color: var(--accent-soft); color: var(--accent-soft); }
+.mobile-node.available .m-name { color: var(--accent-soft); }
+.mobile-node.done .mini-orb {
+  border-color: var(--accent);
+  background: radial-gradient(circle at 35% 30%, var(--accent-hi), var(--accent) 72%);
+  color: #2a1f00;
+}
+.mobile-node.done .mini-orb::after { content: "\2713"; font-size: 15px; }
+.mobile-node.done .m-name { color: var(--accent); }
+.m-name { font-size: 13px; flex: 1; }
+.m-state { font-size: 11px; color: var(--text-dim); }
+
+/* 详情弹窗 */
+.modal {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(5, 8, 18, 0.76);
+  display: flex; align-items: center; justify-content: center;
+  padding: 18px;
+}
+.modal.hidden { display: none; }
+.modal-card {
+  position: relative; width: min(460px, 100%);
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; padding: 22px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+}
+.modal-close {
+  position: absolute; top: 10px; right: 10px;
+  width: 30px; height: 30px; padding: 0; font-size: 18px; line-height: 1;
+}
+.modal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding-right: 30px; }
+.modal-idx {
+  flex: 0 0 48px; width: 48px; height: 48px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 700;
+  border: 2px solid var(--line); color: var(--text-dim);
+}
+.modal-idx.done {
+  border-color: var(--accent);
+  background: radial-gradient(circle at 35% 30%, var(--accent-hi), var(--accent) 72%);
+  color: #2a1f00;
+}
+.modal-idx.available { border-color: var(--accent-soft); color: var(--accent-soft); }
+.modal-idx.locked { opacity: 0.55; }
+.modal-title { font-size: 18px; font-weight: 700; }
+.modal-sub { font-size: 11px; color: var(--text-dim); margin-top: 4px; }
+.modal-block { margin-top: 12px; }
+.modal-label { font-size: 11px; color: var(--text-dim); margin-bottom: 4px; }
+.modal-text { font-size: 13px; line-height: 1.6; }
+.modal-text a { color: var(--accent-soft); word-break: break-all; }
+.status-pill {
+  display: inline-block; font-size: 11px; padding: 3px 9px; border-radius: 20px;
+  border: 1px solid var(--line); color: var(--text-dim);
+}
+.status-pill.done { color: var(--accent); border-color: var(--accent); }
+.status-pill.available { color: var(--accent-soft); border-color: var(--accent-soft); }
+.modal-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+
+.hint { margin: 12px 0 0; font-size: 12px; color: var(--text-dim); }
+
+@media (min-width: 901px) {
+  #desktop-wrap { display: block; }
+  #mobile-wrap { display: none; }
+}
+@media (max-width: 900px) {
+  #desktop-wrap { display: none; }
+  #mobile-wrap { display: block; }
+  .app { padding: 16px 12px 40px; }
+  .rank { min-width: 56px; padding: 6px 4px; }
+  .rank-icon { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Vibe Coding 技能树 <span style="font-size:0.5em;color:var(--text-dim)">v2</span></h1>
+    <div class="progress-box">
+      <span id="progress-text">14 / 20 已点亮</span>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+    <div class="next-goal" id="next-goal">下一个目标：加载中…</div>
+    <div class="toolbar">
+      <button id="btn-reset">重置为空树</button>
+      <button id="btn-preset">恢复我的进度（14）</button>
+    </div>
+    <div class="theme-bar">
+      <span class="theme-label">主题</span>
+      <button class="theme-dot active" data-theme="gold" style="background:#ffc857" title="金色"></button>
+      <button class="theme-dot" data-theme="cyan" style="background:#5eead4" title="青色"></button>
+      <button class="theme-dot" data-theme="violet" style="background:#c4b5fd" title="紫色"></button>
+    </div>
+    <div class="ranks" id="ranks"></div>
+    <p class="hint">点节点看详情 · 点「点亮此技能」解锁下一项 · 灰色节点需先完成前置</p>
+  </header>
+
+  <div id="desktop-wrap">
+    <div class="stage" id="stage">
+      <div class="canvas" id="canvas">
+        <svg class="links" id="links" width="1160" height="800" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="nodes"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="mobile-wrap">
+    <div id="mobile-stages"></div>
+  </div>
+</div>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-card">
+    <button class="modal-close" id="modal-close" aria-label="关闭">×</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// 数据只描述"是什么"；坐标与状态都是推导出来的，保持数据与渲染分离
+const NODES = [
+  { id: 's1-a', name: 'Vibe Coding 概念', stage: 1, requires: [], desc: '理解"人提需求、AI 写代码"的协作方式，知道它和传统手写代码的差别。', note: '', url: '' },
+  { id: 's1-b', name: '第一个网页应用', stage: 1, requires: ['s1-a'], desc: '从零做出能跑的网页，并上线 GitHub Pages。', note: '待办清单、倒计时、个人名片，三个都已上线。', url: 'https://github.com/RapiVioletEvergardenMikasaAckerman' },
+  { id: 's1-c', name: '对话→优化→修复闭环', stage: 1, requires: ['s1-b'], desc: '掌握提需求、看效果、再优化、修 Bug 的完整循环。', note: '改 README → commit → push，个人主页迭代到 3.0。', url: 'https://github.com/RapiVioletEvergardenMikasaAckerman' },
+  { id: 's2-a', name: 'Chat / Agent 对话', stage: 2, requires: ['s1-c'], desc: '分清对话模式与 Agent 模式，知道什么时候用哪种。', note: '日常用 WorkBuddy 协作。', url: '' },
+  { id: 's2-b', name: '@ 引用上下文', stage: 2, requires: ['s2-a'], desc: '用 @ 把文件原件直接喂给 AI，而不是靠它模糊回忆。', note: '2026-12-15 建技能树 v1 时，第一次真正用上 @ 喂上下文。', url: '' },
+  { id: 's2-c', name: '规则文件 AGENTS.md', stage: 2, requires: ['s2-b'], desc: '写一份战术手册，让 AI 一进门就懂项目规矩。', note: '番茄钟有 AGENTS.md，本项目也有一份。', url: '' },
+  { id: 's3-a', name: '需求拆解 / 小步快跑', stage: 3, requires: ['s2-c'], desc: '一次只做一组功能，做完验证再进下一关。', note: '番茄钟 v1→v7，每版只加一组功能。', url: '' },
+  { id: 's3-b', name: '提示词五要素', stage: 3, requires: ['s3-a'], desc: '角色、背景、任务、约束、示例——把需求说清楚。', note: '', url: '' },
+  { id: 's3-c', name: '上下文管理三层次', stage: 3, requires: ['s3-b'], desc: '项目级、功能级、对话级；窗口有限，注意力要省着花。', note: '教程30 有《上下文管理精讲》笔记。', url: '' },
+  { id: 's3-d', name: 'Bug 排查四件套', stage: 3, requires: ['s3-c'], desc: '复现 → 定位 → 最小化 → 验证，不靠瞎猜。', note: '用 git bisect 破过案。', url: '' },
+  { id: 's3-e', name: 'Git 后悔药', stage: 3, requires: ['s3-d'], desc: 'checkout / revert / reset / stash / bisect，搞砸了能安全回头。', note: 'revert 安全撤销、stash、.gitignore 都实操过。', url: '' },
+  { id: 's3-f', name: '部署上线 GitHub Pages', stage: 3, requires: ['s3-e'], desc: '把本地作品变成一条能分享出去的公开链接。', note: '四个项目都已上线。', url: 'https://github.com/RapiVioletEvergardenMikasaAckerman' },
+  { id: 's4-a', name: '第一个完整小工具', stage: 4, requires: ['s3-f'], desc: '从需求到上线，独立跑通一个完整作品。', note: '番茄钟 v7 已上线，7 个版本一路迭代。', url: 'https://rapivioletevergardenmikasaackerman.github.io/vibe-pomodoro/' },
+  { id: 's4-b', name: '多版本迭代快照', stage: 4, requires: ['s4-a'], desc: '每版留快照，旧版可回退，改代码只改最新版。', note: '番茄钟 v1→v7 全程留档，技能树也沿用这套惯例。', url: '' },
+  { id: 's4-c', name: '全栈应用', stage: 4, requires: ['s4-b'], desc: '前端 + 后端 + 数据库，第一次让数据真正存起来。', note: '', url: '' },
+  { id: 's4-d', name: '接入 AI / 第三方', stage: 4, requires: ['s4-b'], desc: '调用大模型 API 或第三方服务，让作品更聪明。', note: '', url: '' },
+  { id: 's5-a', name: '系统性失败模式防范', stage: 5, requires: ['s4-c', 's4-d'], desc: '识别幻觉、死循环、跑偏等套路，提前布防。', note: '', url: '' },
+  { id: 's5-b', name: '上下文工程 / 成本控制', stage: 5, requires: ['s5-a'], desc: '注意力预算、token 成本、模型选型，把好钢用在刀刃上。', note: '', url: '' },
+  { id: 's6-a', name: '每月一个项目', stage: 6, requires: ['s5-b'], desc: '用稳定节奏保持手感，持续产出。', note: '', url: '' },
+  { id: 's6-b', name: '教别人 / 写博客', stage: 6, requires: ['s5-b'], desc: '输出倒逼输入，费曼学习法。', note: '', url: '' }
+];
+
+const STAGES = [
+  { n: 1, label: '阶段一 · AI 编程入门', rank: '青铜', icon: '🥉' },
+  { n: 2, label: '阶段二 · 掌握主流工具', rank: '白银', icon: '🥈' },
+  { n: 3, label: '阶段三 · 核心技能', rank: '黄金', icon: '🥇' },
+  { n: 4, label: '阶段四 · 项目实战', rank: '铂金', icon: '💎' },
+  { n: 5, label: '阶段五 · 进阶提升', rank: '钻石', icon: '💠' },
+  { n: 6, label: '阶段六 · 持续学习', rank: '王者', icon: '👑' }
+];
+
+const STAGE_X = [90, 286, 482, 678, 874, 1070];
+const Y_BY_COUNT = {
+  2: [320, 520],
+  3: [240, 400, 560],
+  4: [205, 355, 505, 655],
+  6: [150, 262, 374, 486, 598, 710]
+};
+
+const STORAGE_KEY = 'vibe-skilltree-progress-v3';
+const LEGACY_KEY = 'vibe-skilltree-progress-v2';
+const THEME_KEY = 'vibe-skilltree-theme-v3';
+// 前 14 个 = 阶段一二三全通 + 阶段四第一档，与用户档案一致
+const PRESET_IDS = NODES.slice(0, 14).map(function (n) { return n.id; });
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const canvas = document.getElementById('canvas');
+const stageEl = document.getElementById('stage');
+const linksEl = document.getElementById('links');
+const nodesEl = document.getElementById('nodes');
+const mobileStagesEl = document.getElementById('mobile-stages');
+const ranksEl = document.getElementById('ranks');
+const modal = document.getElementById('modal');
+const modalBody = document.getElementById('modal-body');
+const progressText = document.getElementById('progress-text');
+const progressFill = document.getElementById('progress-fill');
+
+const positions = {};
+const stageCount = {};
+const stageSeen = {};
+NODES.forEach(function (node) { stageCount[node.stage] = (stageCount[node.stage] || 0) + 1; });
+NODES.forEach(function (node) {
+  const i = stageSeen[node.stage] || 0;
+  stageSeen[node.stage] = i + 1;
+  positions[node.id] = { x: STAGE_X[node.stage - 1], y: Y_BY_COUNT[stageCount[node.stage]][i] };
+});
+// 连线按 requires 生成，支持一个节点有多个前置（汇聚）和多条出边（分叉）
+const LINKS = [];
+NODES.forEach(function (node) {
+  node.requires.forEach(function (r, i) { LINKS.push({ id: 'l-' + node.id + '-' + i, from: r, to: node.id }); });
+});
+
+let completed = loadProgress();
+let activeId = null;
+
+// v3 首次打开时继承 v2 的进度；之后各存各的，v2 存档原封不动
+function loadProgress() {
+  const validIds = new Set(NODES.map(function (n) { return n.id; }));
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
+    if (raw !== null) {
+      return new Set(JSON.parse(raw).filter(function (id) { return validIds.has(id); }));
+    }
+  } catch (e) {}
+  return new Set(PRESET_IDS);
+}
+
+function saveProgress() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(completed))); } catch (e) {}
+}
+
+function getNodeState(node) {
+  if (completed.has(node.id)) return 'done';
+  return node.requires.every(function (r) { return completed.has(r); }) ? 'available' : 'locked';
+}
+
+function makeSvgLine(x1, y1, x2, y2, cls, id) {
+  const line = document.createElementNS(SVG_NS, 'line');
+  line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+  line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+  line.setAttribute('class', cls);
+  if (id) line.id = id;
+  return line;
+}
+
+function buildDesktop() {
+  STAGE_X.forEach(function (x, i) {
+    const label = document.createElement('div');
+    label.className = 'stage-label';
+    label.style.left = x + 'px';
+    label.textContent = STAGES[i].label;
+    nodesEl.appendChild(label);
+    linksEl.appendChild(makeSvgLine(x, 100, x, 770, 'guide'));
+  });
+  LINKS.forEach(function (link) {
+    const a = positions[link.from], b = positions[link.to];
+    linksEl.appendChild(makeSvgLine(a.x, a.y, b.x, b.y, 'link', 'link-' + link.id));
+  });
+  NODES.forEach(function (node, i) {
+    const p = positions[node.id];
+    const el = document.createElement('div');
+    el.className = 'node';
+    el.id = 'node-' + node.id;
+    el.dataset.id = node.id;
+    el.style.left = p.x + 'px';
+    el.style.top = p.y + 'px';
+    const orb = document.createElement('div');
+    orb.className = 'orb';
+    orb.dataset.idx = i + 1;
+    const name = document.createElement('div');
+    name.className = 'node-name';
+    name.textContent = node.name;
+    el.appendChild(orb); el.appendChild(name);
+    nodesEl.appendChild(el);
+  });
+}
+
+function buildMobile() {
+  STAGES.forEach(function (s) {
+    const group = document.createElement('div');
+    group.className = 'mobile-stage';
+    const head = document.createElement('div');
+    head.className = 'mobile-stage-head';
+    const title = document.createElement('span');
+    title.className = 'mobile-stage-title';
+    title.textContent = s.label;
+    const rank = document.createElement('span');
+    rank.className = 'mobile-stage-rank';
+    rank.id = 'mobile-rank-' + s.n;
+    head.appendChild(title); head.appendChild(rank);
+    group.appendChild(head);
+
+    NODES.filter(function (n) { return n.stage === s.n; }).forEach(function (node) {
+      const idx = NODES.indexOf(node) + 1;
+      const row = document.createElement('div');
+      row.className = 'mobile-node';
+      row.id = 'mnode-' + node.id;
+      row.dataset.id = node.id;
+      const orb = document.createElement('div');
+      orb.className = 'mini-orb';
+      orb.dataset.idx = idx;
+      const name = document.createElement('span');
+      name.className = 'm-name';
+      name.textContent = idx + '. ' + node.name;
+      const state = document.createElement('span');
+      state.className = 'm-state';
+      state.id = 'mstate-' + node.id;
+      row.appendChild(orb); row.appendChild(name); row.appendChild(state);
+      group.appendChild(row);
+    });
+    mobileStagesEl.appendChild(group);
+  });
+}
+
+function buildRanks() {
+  STAGES.forEach(function (s) {
+    const el = document.createElement('div');
+    el.className = 'rank';
+    el.id = 'rank-' + s.n;
+    const icon = document.createElement('div');
+    icon.className = 'rank-icon';
+    icon.textContent = s.icon;
+    const name = document.createElement('div');
+    name.className = 'rank-name';
+    name.textContent = s.rank;
+    const count = document.createElement('div');
+    count.className = 'rank-count';
+    count.id = 'rank-count-' + s.n;
+    el.appendChild(icon); el.appendChild(name); el.appendChild(count);
+    ranksEl.appendChild(el);
+  });
+}
+
+function render() {
+  NODES.forEach(function (node) {
+    const state = getNodeState(node);
+    const desk = document.getElementById('node-' + node.id);
+    if (desk) desk.className = 'node ' + state;
+    const mob = document.getElementById('mnode-' + node.id);
+    if (mob) {
+      mob.className = 'mobile-node ' + state;
+      document.getElementById('mstate-' + node.id).textContent =
+        state === 'done' ? '已完成' : state === 'available' ? '可点亮' : '未解锁';
+    }
+  });
+
+  LINKS.forEach(function (link) {
+    const el = document.getElementById('link-' + link.id);
+    if (el) el.setAttribute('class', completed.has(link.from) && completed.has(link.to) ? 'link active' : 'link');
+  });
+
+  STAGES.forEach(function (s) {
+    const all = NODES.filter(function (n) { return n.stage === s.n; });
+    const got = all.filter(function (n) { return completed.has(n.id); }).length;
+    const full = got === all.length;
+    const rank = document.getElementById('rank-' + s.n);
+    if (rank) rank.className = 'rank' + (full ? ' earned' : '');
+    const cnt = document.getElementById('rank-count-' + s.n);
+    if (cnt) cnt.textContent = got + ' / ' + all.length;
+    const mr = document.getElementById('mobile-rank-' + s.n);
+    if (mr) {
+      mr.className = 'mobile-stage-rank' + (full ? ' earned' : '');
+      mr.textContent = s.rank + ' ' + got + '/' + all.length + (full ? ' ✓' : '');
+    }
+  });
+
+  progressText.textContent = completed.size + ' / ' + NODES.length + ' 已点亮';
+  progressFill.style.width = (completed.size / NODES.length * 100) + '%';
+
+  // 下一个目标：列出所有当前可点亮节点（分叉时可能不止一个）
+  const goals = NODES.filter(function (n) { return getNodeState(n) === 'available'; });
+  const goalEl = document.getElementById('next-goal');
+  if (goals.length === 0) {
+    goalEl.className = 'next-goal done';
+    goalEl.textContent = '🏆 全树点亮，技能树通关！';
+  } else {
+    goalEl.className = 'next-goal';
+    goalEl.textContent = '下一个目标：' + goals.map(function (n) { return n.name; }).join('  /  ');
+  }
+
+  if (activeId) renderModal(activeId);
+}
+
+function renderModal(id) {
+  const node = NODES.find(function (n) { return n.id === id; });
+  const state = getNodeState(node);
+  const idx = NODES.indexOf(node) + 1;
+  const stageInfo = STAGES[node.stage - 1];
+  const label = state === 'done' ? '已完成' : state === 'available' ? '可点亮' : '未解锁';
+  const reqNames = node.requires.map(function (r) {
+    const n = NODES.find(function (x) { return x.id === r; });
+    return n ? n.name : r;
+  });
+  const next = NODES.find(function (n) { return n.requires.indexOf(node.id) !== -1; });
+
+  let html = '<div class="modal-head">';
+  html += '<div class="modal-idx ' + state + '">' + (state === 'done' ? '✓' : idx) + '</div>';
+  html += '<div><div class="modal-title">' + node.name + '</div>';
+  html += '<div class="modal-sub">' + stageInfo.label + ' · 第 ' + idx + ' 个技能</div></div></div>';
+  html += '<span class="status-pill ' + state + '">' + label + '</span>';
+  html += '<div class="modal-block"><div class="modal-label">学什么</div><div class="modal-text">' + node.desc + '</div></div>';
+
+  if (node.note) {
+    html += '<div class="modal-block"><div class="modal-label">我的成果</div><div class="modal-text">' + node.note;
+    if (node.url) html += '<br><a href="' + node.url + '" target="_blank" rel="noopener">' + node.url + '</a>';
+    html += '</div></div>';
+  }
+  if (reqNames.length) {
+    html += '<div class="modal-block"><div class="modal-label">前置技能</div><div class="modal-text">' + reqNames.join('、') + '</div></div>';
+  }
+  if (next && state === 'done') {
+    html += '<div class="modal-block"><div class="modal-label">已解锁</div><div class="modal-text">' + next.name + '</div></div>';
+  }
+
+  html += '<div class="modal-actions">';
+  if (state === 'available') {
+    html += '<button class="primary" id="modal-light">点亮此技能</button>';
+  } else if (state === 'done') {
+    html += '<button disabled>已点亮</button>';
+  } else {
+    html += '<button disabled>需先完成前置</button>';
+  }
+  html += '<button id="modal-dismiss">关闭</button></div>';
+  modalBody.innerHTML = html;
+
+  const lightBtn = document.getElementById('modal-light');
+  if (lightBtn) lightBtn.addEventListener('click', function () { lightNode(node.id); });
+  document.getElementById('modal-dismiss').addEventListener('click', closeModal);
+}
+
+function openModal(id) {
+  activeId = id;
+  renderModal(id);
+  modal.classList.remove('hidden');
+}
+
+function closeModal() {
+  activeId = null;
+  modal.classList.add('hidden');
+}
+
+function lightNode(id) {
+  const node = NODES.find(function (n) { return n.id === id; });
+  if (!node || getNodeState(node) !== 'available') return;
+  completed.add(id);
+  saveProgress();
+  render();
+  const deskOrb = document.querySelector('#node-' + id + ' .orb');
+  if (deskOrb) {
+    deskOrb.classList.remove('pop');
+    void deskOrb.offsetWidth;
+    deskOrb.classList.add('pop');
+  }
+}
+
+function onNodeClick(e) {
+  const el = e.target.closest('.node, .mobile-node');
+  if (el && el.dataset.id) openModal(el.dataset.id);
+}
+
+document.getElementById('btn-reset').addEventListener('click', function () {
+  if (!window.confirm('确定清空全部进度吗？此操作不可撤销（可再用"恢复我的进度"回来）。')) return;
+  completed = new Set();
+  saveProgress();
+  closeModal();
+  render();
+});
+
+document.getElementById('btn-preset').addEventListener('click', function () {
+  completed = new Set(PRESET_IDS);
+  saveProgress();
+  closeModal();
+  render();
+});
+
+document.getElementById('modal-close').addEventListener('click', closeModal);
+modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+
+nodesEl.addEventListener('click', onNodeClick);
+mobileStagesEl.addEventListener('click', onNodeClick);
+
+// 主题切换：只改 body 的 data-theme 属性，CSS 变量负责换色，存档记住选择
+function applyTheme(name) {
+  document.body.setAttribute('data-theme', name);
+  try { localStorage.setItem(THEME_KEY, name); } catch (e) {}
+  document.querySelectorAll('.theme-dot').forEach(function (dot) {
+    dot.classList.toggle('active', dot.dataset.theme === name);
+  });
+}
+document.querySelectorAll('.theme-dot').forEach(function (dot) {
+  dot.addEventListener('click', function () { applyTheme(dot.dataset.theme); });
+});
+let savedTheme = 'gold';
+try { savedTheme = localStorage.getItem(THEME_KEY) || 'gold'; } catch (e) {}
+applyTheme(savedTheme);
+
+// 逻辑画布固定尺寸，宽屏整体缩放；窄屏由 CSS 切换到竖排列表，不缩放
+function fit() {
+  if (!window.matchMedia('(min-width: 901px)').matches) return;
+  const avail = stageEl.clientWidth;
+  const scale = Math.min(1, avail / 1160);
+  canvas.style.transform = 'scale(' + scale + ')';
+  canvas.style.left = (avail > 1160 * scale ? (avail - 1160 * scale) / 2 : 0) + 'px';
+  stageEl.style.height = (800 * scale) + 'px';
+}
+
+buildDesktop();
+buildMobile();
+buildRanks();
+render();
+fit();
+window.addEventListener('resize', fit);
+</script>
+</body>
+</html>

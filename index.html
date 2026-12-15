@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Vibe Coding 技能树 v2</title>
+<title>Vibe Coding 技能树 v3</title>
 <style>
 :root {
   --bg: #0b1020;
@@ -12,12 +12,18 @@
   --text: #e8ecf8;
   --text-dim: #93a0c0;
   --accent: #ffc857;
+  --accent-hi: #ffe6a8;
+  --accent-lo: #ff9a52;
   --accent-glow: rgba(255, 200, 87, 0.55);
   --accent-soft: #7fe3d0;
   --line: #2c3654;
   --locked: #39425f;
   --orb-size: 64px;
 }
+/* 三套主题：只换强调色，结构不动 */
+body[data-theme="cyan"] { --accent: #5eead4; --accent-hi: #a7f3d0; --accent-lo: #38bdf8; --accent-glow: rgba(94, 234, 212, 0.55); --accent-soft: #ffc857; }
+body[data-theme="violet"] { --accent: #c4b5fd; --accent-hi: #e9d5ff; --accent-lo: #f472b6; --accent-glow: rgba(196, 181, 253, 0.55); --accent-soft: #7fe3d0; }
+body[data-theme="gold"] { --accent: #ffc857; --accent-hi: #ffe6a8; --accent-lo: #ff9a52; --accent-glow: rgba(255, 200, 87, 0.55); --accent-soft: #7fe3d0; }
 
 * { box-sizing: border-box; }
 
@@ -48,7 +54,7 @@ h1 {
 }
 .progress-fill {
   height: 100%; width: 0;
-  background: linear-gradient(90deg, var(--accent), #ff9a52);
+  background: linear-gradient(90deg, var(--accent), var(--accent-lo));
   box-shadow: 0 0 10px var(--accent-glow);
   transition: width 0.4s ease;
 }
@@ -66,6 +72,27 @@ button.primary { color: #4a3300; background: var(--accent); border-color: var(--
 button.primary:hover:not(:disabled) { color: #4a3300; filter: brightness(1.1); }
 
 /* 段位勋章栏 */
+/* 下一个目标提示：告诉玩家现在能点亮谁 */
+.next-goal {
+  margin: 12px auto 0; padding: 9px 16px;
+  max-width: 520px; border-radius: 10px;
+  background: rgba(255, 200, 87, 0.08);
+  border: 1px solid var(--accent);
+  font-size: 13px; color: var(--accent);
+  line-height: 1.6;
+}
+.next-goal.done { border-color: var(--accent-soft); color: var(--accent-soft); background: rgba(127, 227, 208, 0.08); }
+
+/* 主题切换按钮 */
+.theme-bar { display: flex; justify-content: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.theme-dot {
+  width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
+  border: 2px solid transparent; padding: 0; transition: transform 0.2s ease;
+}
+.theme-dot:hover { transform: scale(1.15); }
+.theme-dot.active { border-color: var(--text); }
+.theme-label { font-size: 11px; color: var(--text-dim); align-self: center; margin-right: 2px; }
+
 .ranks {
   display: flex; justify-content: center; gap: clamp(6px, 1.6vw, 18px);
   flex-wrap: wrap; margin: 16px 0 18px;
@@ -138,8 +165,8 @@ button.primary:hover:not(:disabled) { color: #4a3300; filter: brightness(1.1); }
 }
 .node.done .orb {
   border-color: var(--accent);
-  background: radial-gradient(circle at 35% 30%, #ffe6a8, var(--accent) 72%);
-  color: #4a3300;
+  background: radial-gradient(circle at 35% 30%, var(--accent-hi), var(--accent) 72%);
+  color: #2a1f00;
   box-shadow: 0 0 20px var(--accent-glow), inset 0 -3px 6px rgba(0, 0, 0, 0.22);
 }
 .node.done .orb::after { content: "\2713"; font-size: 24px; }
@@ -184,8 +211,8 @@ button.primary:hover:not(:disabled) { color: #4a3300; filter: brightness(1.1); }
 .mobile-node.available .m-name { color: var(--accent-soft); }
 .mobile-node.done .mini-orb {
   border-color: var(--accent);
-  background: radial-gradient(circle at 35% 30%, #ffe6a8, var(--accent) 72%);
-  color: #4a3300;
+  background: radial-gradient(circle at 35% 30%, var(--accent-hi), var(--accent) 72%);
+  color: #2a1f00;
 }
 .mobile-node.done .mini-orb::after { content: "\2713"; font-size: 15px; }
 .mobile-node.done .m-name { color: var(--accent); }
@@ -219,8 +246,8 @@ button.primary:hover:not(:disabled) { color: #4a3300; filter: brightness(1.1); }
 }
 .modal-idx.done {
   border-color: var(--accent);
-  background: radial-gradient(circle at 35% 30%, #ffe6a8, var(--accent) 72%);
-  color: #4a3300;
+  background: radial-gradient(circle at 35% 30%, var(--accent-hi), var(--accent) 72%);
+  color: #2a1f00;
 }
 .modal-idx.available { border-color: var(--accent-soft); color: var(--accent-soft); }
 .modal-idx.locked { opacity: 0.55; }
@@ -261,9 +288,16 @@ button.primary:hover:not(:disabled) { color: #4a3300; filter: brightness(1.1); }
       <span id="progress-text">14 / 20 已点亮</span>
       <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
     </div>
+    <div class="next-goal" id="next-goal">下一个目标：加载中…</div>
     <div class="toolbar">
       <button id="btn-reset">重置为空树</button>
       <button id="btn-preset">恢复我的进度（14）</button>
+    </div>
+    <div class="theme-bar">
+      <span class="theme-label">主题</span>
+      <button class="theme-dot active" data-theme="gold" style="background:#ffc857" title="金色"></button>
+      <button class="theme-dot" data-theme="cyan" style="background:#5eead4" title="青色"></button>
+      <button class="theme-dot" data-theme="violet" style="background:#c4b5fd" title="紫色"></button>
     </div>
     <div class="ranks" id="ranks"></div>
     <p class="hint">点节点看详情 · 点「点亮此技能」解锁下一项 · 灰色节点需先完成前置</p>
@@ -308,11 +342,11 @@ const NODES = [
   { id: 's4-a', name: '第一个完整小工具', stage: 4, requires: ['s3-f'], desc: '从需求到上线，独立跑通一个完整作品。', note: '番茄钟 v7 已上线，7 个版本一路迭代。', url: 'https://rapivioletevergardenmikasaackerman.github.io/vibe-pomodoro/' },
   { id: 's4-b', name: '多版本迭代快照', stage: 4, requires: ['s4-a'], desc: '每版留快照，旧版可回退，改代码只改最新版。', note: '番茄钟 v1→v7 全程留档，技能树也沿用这套惯例。', url: '' },
   { id: 's4-c', name: '全栈应用', stage: 4, requires: ['s4-b'], desc: '前端 + 后端 + 数据库，第一次让数据真正存起来。', note: '', url: '' },
-  { id: 's4-d', name: '接入 AI / 第三方', stage: 4, requires: ['s4-c'], desc: '调用大模型 API 或第三方服务，让作品更聪明。', note: '', url: '' },
-  { id: 's5-a', name: '系统性失败模式防范', stage: 5, requires: ['s4-d'], desc: '识别幻觉、死循环、跑偏等套路，提前布防。', note: '', url: '' },
+  { id: 's4-d', name: '接入 AI / 第三方', stage: 4, requires: ['s4-b'], desc: '调用大模型 API 或第三方服务，让作品更聪明。', note: '', url: '' },
+  { id: 's5-a', name: '系统性失败模式防范', stage: 5, requires: ['s4-c', 's4-d'], desc: '识别幻觉、死循环、跑偏等套路，提前布防。', note: '', url: '' },
   { id: 's5-b', name: '上下文工程 / 成本控制', stage: 5, requires: ['s5-a'], desc: '注意力预算、token 成本、模型选型，把好钢用在刀刃上。', note: '', url: '' },
   { id: 's6-a', name: '每月一个项目', stage: 6, requires: ['s5-b'], desc: '用稳定节奏保持手感，持续产出。', note: '', url: '' },
-  { id: 's6-b', name: '教别人 / 写博客', stage: 6, requires: ['s6-a'], desc: '输出倒逼输入，费曼学习法。', note: '', url: '' }
+  { id: 's6-b', name: '教别人 / 写博客', stage: 6, requires: ['s5-b'], desc: '输出倒逼输入，费曼学习法。', note: '', url: '' }
 ];
 
 const STAGES = [
@@ -332,7 +366,9 @@ const Y_BY_COUNT = {
   6: [150, 262, 374, 486, 598, 710]
 };
 
-const STORAGE_KEY = 'vibe-skilltree-progress-v2';
+const STORAGE_KEY = 'vibe-skilltree-progress-v3';
+const LEGACY_KEY = 'vibe-skilltree-progress-v2';
+const THEME_KEY = 'vibe-skilltree-theme-v3';
 // 前 14 个 = 阶段一二三全通 + 阶段四第一档，与用户档案一致
 const PRESET_IDS = NODES.slice(0, 14).map(function (n) { return n.id; });
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -357,17 +393,21 @@ NODES.forEach(function (node) {
   stageSeen[node.stage] = i + 1;
   positions[node.id] = { x: STAGE_X[node.stage - 1], y: Y_BY_COUNT[stageCount[node.stage]][i] };
 });
-const LINKS = NODES.slice(1).map(function (node, i) { return { id: 'l' + i, from: NODES[i].id, to: node.id }; });
+// 连线按 requires 生成，支持一个节点有多个前置（汇聚）和多条出边（分叉）
+const LINKS = [];
+NODES.forEach(function (node) {
+  node.requires.forEach(function (r, i) { LINKS.push({ id: 'l-' + node.id + '-' + i, from: r, to: node.id }); });
+});
 
 let completed = loadProgress();
 let activeId = null;
 
-// 区分"首次打开"和"用户主动重置后存档为空"：有 key 就尊重存档，没 key 才用预置
+// v3 首次打开时继承 v2 的进度；之后各存各的，v2 存档原封不动
 function loadProgress() {
+  const validIds = new Set(NODES.map(function (n) { return n.id; }));
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
     if (raw !== null) {
-      const validIds = new Set(NODES.map(function (n) { return n.id; }));
       return new Set(JSON.parse(raw).filter(function (id) { return validIds.has(id); }));
     }
   } catch (e) {}
@@ -515,6 +555,18 @@ function render() {
 
   progressText.textContent = completed.size + ' / ' + NODES.length + ' 已点亮';
   progressFill.style.width = (completed.size / NODES.length * 100) + '%';
+
+  // 下一个目标：列出所有当前可点亮节点（分叉时可能不止一个）
+  const goals = NODES.filter(function (n) { return getNodeState(n) === 'available'; });
+  const goalEl = document.getElementById('next-goal');
+  if (goals.length === 0) {
+    goalEl.className = 'next-goal done';
+    goalEl.textContent = '🏆 全树点亮，技能树通关！';
+  } else {
+    goalEl.className = 'next-goal';
+    goalEl.textContent = '下一个目标：' + goals.map(function (n) { return n.name; }).join('  /  ');
+  }
+
   if (activeId) renderModal(activeId);
 }
 
@@ -616,6 +668,21 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') clos
 
 nodesEl.addEventListener('click', onNodeClick);
 mobileStagesEl.addEventListener('click', onNodeClick);
+
+// 主题切换：只改 body 的 data-theme 属性，CSS 变量负责换色，存档记住选择
+function applyTheme(name) {
+  document.body.setAttribute('data-theme', name);
+  try { localStorage.setItem(THEME_KEY, name); } catch (e) {}
+  document.querySelectorAll('.theme-dot').forEach(function (dot) {
+    dot.classList.toggle('active', dot.dataset.theme === name);
+  });
+}
+document.querySelectorAll('.theme-dot').forEach(function (dot) {
+  dot.addEventListener('click', function () { applyTheme(dot.dataset.theme); });
+});
+let savedTheme = 'gold';
+try { savedTheme = localStorage.getItem(THEME_KEY) || 'gold'; } catch (e) {}
+applyTheme(savedTheme);
 
 // 逻辑画布固定尺寸，宽屏整体缩放；窄屏由 CSS 切换到竖排列表，不缩放
 function fit() {

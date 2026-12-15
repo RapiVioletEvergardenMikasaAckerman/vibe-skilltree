@@ -32,7 +32,10 @@
 ├── PRD.md              第2步 产品需求（含 20 个节点清单）
 ├── TECH_DESIGN.md      第3步 技术设计（数据模型/验收标准）
 ├── AGENTS.md           第4步 本文件
-└── v1/index.html       第5步 MVP（待建）
+├── v1/index.html       第5步 MVP（全空树 + 点击解锁 + 存档）
+├── v2/index.html       预置14 + 段位勋章 + 详情卡 + 手机竖排
+├── v3/index.html       树形分叉/汇聚 + 主题切换 + 下一个目标
+└── index.html          部署副本 = v3（Pages 读根目录）
 ```
 
 ## 六、行为约束（最重要）
