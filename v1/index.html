@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vibe Coding 技能树</title>
+<style>
+:root {
+  --bg: #0b1020;
+  --surface: #141c33;
+  --text: #e8ecf8;
+  --text-dim: #93a0c0;
+  --accent: #ffc857;
+  --accent-glow: rgba(255, 200, 87, 0.55);
+  --accent-soft: #7fe3d0;
+  --line: #2c3654;
+  --locked: #39425f;
+  --orb-size: 64px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  min-height: 100vh;
+}
+
+.app { max-width: 1240px; margin: 0 auto; padding: 22px 20px 40px; }
+
+header { text-align: center; margin-bottom: 18px; }
+
+h1 {
+  margin: 0 0 14px;
+  font-size: clamp(20px, 3.5vw, 30px);
+  letter-spacing: 1px;
+  color: var(--accent);
+  text-shadow: 0 0 18px var(--accent-glow);
+}
+
+.progress-box { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+#progress-text { font-size: 14px; color: var(--text); }
+
+.progress-track {
+  width: min(360px, 80vw);
+  height: 9px;
+  background: var(--surface);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--accent), #ff9a52);
+  box-shadow: 0 0 10px var(--accent-glow);
+  transition: width 0.4s ease;
+}
+
+.hint { margin: 10px 0 0; font-size: 12px; color: var(--text-dim); }
+
+.stage { position: relative; width: 100%; overflow: hidden; }
+
+.canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1160px;
+  height: 800px;
+  transform-origin: top left;
+}
+
+.links { position: absolute; top: 0; left: 0; z-index: 1; }
+
+.link { stroke: var(--line); stroke-width: 2; fill: none; }
+.link.active {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 4px var(--accent-glow));
+}
+
+.guide { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 7; opacity: 0.5; }
+
+.stage-label {
+  position: absolute;
+  top: 22px;
+  width: 180px;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  color: var(--accent-soft);
+  z-index: 2;
+}
+
+.node {
+  position: absolute;
+  width: 132px;
+  transform: translate(-50%, -32px);
+  text-align: center;
+  z-index: 2;
+  user-select: none;
+}
+
+.orb {
+  width: var(--orb-size);
+  height: var(--orb-size);
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 2px solid var(--locked);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-dim);
+  transition: transform 0.25s ease, background 0.3s ease, border-color 0.3s ease, opacity 0.3s ease;
+}
+
+.orb::after { content: attr(data-idx); }
+
+.node-name {
+  margin-top: 8px;
+  min-height: 34px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text);
+  word-break: break-all;
+}
+
+/* 三态：未解锁 */
+.node.locked { cursor: not-allowed; }
+.node.locked .orb { opacity: 0.5; }
+.node.locked .node-name { opacity: 0.5; }
+
+/* 三态：可点亮 */
+.node.available { cursor: pointer; }
+.node.available .orb {
+  border-color: var(--accent-soft);
+  color: var(--accent-soft);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+.node.available:hover .orb { transform: scale(1.1); }
+.node.available .node-name { color: var(--accent-soft); }
+
+@keyframes breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(127, 227, 208, 0.35); }
+  50% { box-shadow: 0 0 0 10px rgba(127, 227, 208, 0); }
+}
+
+/* 三态：已完成 */
+.node.done { cursor: default; }
+.node.done .orb {
+  border-color: var(--accent);
+  background: radial-gradient(circle at 35% 30%, #ffe6a8, var(--accent) 72%);
+  color: #4a3300;
+  box-shadow: 0 0 20px var(--accent-glow), inset 0 -3px 6px rgba(0, 0, 0, 0.22);
+}
+.node.done .orb::after { content: "\2713"; font-size: 24px; }
+.node.done .node-name { color: var(--accent); }
+
+/* 点击反馈 */
+@keyframes pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+.orb.pop { animation: pop 0.35s ease; }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+.node.shake .orb { animation: shake 0.3s ease; }
+
+@media (max-width: 600px) {
+  .app { padding: 16px 10px 30px; }
+  .hint { font-size: 11px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Vibe Coding 技能树</h1>
+    <div class="progress-box">
+      <span id="progress-text">0 / 20 已点亮</span>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+    <p class="hint">点击发光的节点点亮技能，解锁下一项 · 灰色节点需先点亮它的前置</p>
+  </header>
+  <div class="stage" id="stage">
+    <div class="canvas" id="canvas">
+      <svg class="links" id="links" width="1160" height="800" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="nodes"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// 数据只描述"是什么"，不含坐标；坐标由下面的布局表推导，保持数据与渲染分离
+const NODES = [
+  { id: 's1-a', name: 'Vibe Coding 概念', stage: 1, requires: [], desc: '人提需求，AI 写代码' },
+  { id: 's1-b', name: '第一个网页应用', stage: 1, requires: ['s1-a'], desc: '待办清单并上线 GitHub Pages' },
+  { id: 's1-c', name: '对话→优化→修复闭环', stage: 1, requires: ['s1-b'], desc: '提需求 → 看效果 → 优化 → 修 Bug' },
+  { id: 's2-a', name: 'Chat / Agent 对话', stage: 2, requires: ['s1-c'], desc: '对话模式与 Agent 模式的区别' },
+  { id: 's2-b', name: '@ 引用上下文', stage: 2, requires: ['s2-a'], desc: '用 @ 把文件原件喂给 AI' },
+  { id: 's2-c', name: '规则文件 AGENTS.md', stage: 2, requires: ['s2-b'], desc: '写战术手册，让 AI 一进门就懂规矩' },
+  { id: 's3-a', name: '需求拆解 / 小步快跑', stage: 3, requires: ['s2-c'], desc: '一次只做一组功能，做完就验证' },
+  { id: 's3-b', name: '提示词五要素', stage: 3, requires: ['s3-a'], desc: '角色 / 背景 / 任务 / 约束 / 示例' },
+  { id: 's3-c', name: '上下文管理三层次', stage: 3, requires: ['s3-b'], desc: '项目级 / 功能级 / 对话级' },
+  { id: 's3-d', name: 'Bug 排查四件套', stage: 3, requires: ['s3-c'], desc: '复现 → 定位 → 最小化 → 验证' },
+  { id: 's3-e', name: 'Git 后悔药', stage: 3, requires: ['s3-d'], desc: 'checkout / revert / reset / bisect' },
+  { id: 's3-f', name: '部署上线 GitHub Pages', stage: 3, requires: ['s3-e'], desc: '把本地作品变成公开链接' },
+  { id: 's4-a', name: '第一个完整小工具', stage: 4, requires: ['s3-f'], desc: '番茄钟 v1：核心计时' },
+  { id: 's4-b', name: '多版本迭代快照', stage: 4, requires: ['s4-a'], desc: 'v1→v7，每版留快照可回退' },
+  { id: 's4-c', name: '全栈应用', stage: 4, requires: ['s4-b'], desc: '前端 + 后端 + 数据库' },
+  { id: 's4-d', name: '接入 AI / 第三方', stage: 4, requires: ['s4-c'], desc: '调用大模型 API 或第三方服务' },
+  { id: 's5-a', name: '系统性失败模式防范', stage: 5, requires: ['s4-d'], desc: '识别幻觉、死循环、跑偏的套路' },
+  { id: 's5-b', name: '上下文工程 / 成本控制', stage: 5, requires: ['s5-a'], desc: '注意力预算、token 成本、模型选型' },
+  { id: 's6-a', name: '每月一个项目', stage: 6, requires: ['s5-b'], desc: '保持手感，持续产出' },
+  { id: 's6-b', name: '教别人 / 写博客', stage: 6, requires: ['s6-a'], desc: '输出倒逼输入，费曼学习法' }
+];
+
+const STAGE_X = [90, 286, 482, 678, 874, 1070];
+const STAGE_LABELS = [
+  '阶段一 · AI 编程入门',
+  '阶段二 · 掌握主流工具',
+  '阶段三 · 核心技能',
+  '阶段四 · 项目实战',
+  '阶段五 · 进阶提升',
+  '阶段六 · 持续学习'
+];
+const Y_BY_COUNT = {
+  2: [320, 520],
+  3: [240, 400, 560],
+  4: [205, 355, 505, 655],
+  6: [150, 262, 374, 486, 598, 710]
+};
+
+const STORAGE_KEY = 'vibe-skilltree-progress';
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const canvas = document.getElementById('canvas');
+const stageEl = document.getElementById('stage');
+const linksEl = document.getElementById('links');
+const nodesEl = document.getElementById('nodes');
+const progressText = document.getElementById('progress-text');
+const progressFill = document.getElementById('progress-fill');
+
+const positions = {};
+const stageCount = {};
+const stageSeen = {};
+NODES.forEach(function (node) {
+  stageCount[node.stage] = (stageCount[node.stage] || 0) + 1;
+});
+NODES.forEach(function (node) {
+  const i = stageSeen[node.stage] || 0;
+  stageSeen[node.stage] = i + 1;
+  positions[node.id] = {
+    x: STAGE_X[node.stage - 1],
+    y: Y_BY_COUNT[stageCount[node.stage]][i]
+  };
+});
+
+const LINKS = NODES.slice(1).map(function (node, i) {
+  return { id: 'l' + i, from: NODES[i].id, to: node.id };
+});
+
+let completed = new Set();
+try {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    const validIds = new Set(NODES.map(function (n) { return n.id; }));
+    completed = new Set(JSON.parse(raw).filter(function (id) { return validIds.has(id); }));
+  }
+} catch (e) {
+  completed = new Set();
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(completed)));
+  } catch (e) {
+    // file:// 下部分浏览器禁用存储时静默降级，不影响本次会话
+  }
+}
+
+// 状态由前置关系实时推导，不存状态本身，避免存档与前置不一致
+function getNodeState(node) {
+  if (completed.has(node.id)) return 'done';
+  const prereqMet = node.requires.every(function (r) { return completed.has(r); });
+  return prereqMet ? 'available' : 'locked';
+}
+
+function makeSvgLine(x1, y1, x2, y2, cls, id) {
+  const line = document.createElementNS(SVG_NS, 'line');
+  line.setAttribute('x1', x1);
+  line.setAttribute('y1', y1);
+  line.setAttribute('x2', x2);
+  line.setAttribute('y2', y2);
+  line.setAttribute('class', cls);
+  if (id) line.id = id;
+  return line;
+}
+
+function build() {
+  STAGE_X.forEach(function (x, i) {
+    const label = document.createElement('div');
+    label.className = 'stage-label';
+    label.style.left = x + 'px';
+    label.textContent = STAGE_LABELS[i];
+    nodesEl.appendChild(label);
+    linksEl.appendChild(makeSvgLine(x, 100, x, 770, 'guide'));
+  });
+
+  LINKS.forEach(function (link) {
+    const a = positions[link.from];
+    const b = positions[link.to];
+    linksEl.appendChild(makeSvgLine(a.x, a.y, b.x, b.y, 'link', 'link-' + link.id));
+  });
+
+  NODES.forEach(function (node, i) {
+    const p = positions[node.id];
+    const el = document.createElement('div');
+    el.className = 'node';
+    el.id = 'node-' + node.id;
+    el.dataset.id = node.id;
+    el.style.left = p.x + 'px';
+    el.style.top = p.y + 'px';
+    el.title = node.name + '：' + node.desc;
+
+    const orb = document.createElement('div');
+    orb.className = 'orb';
+    orb.dataset.idx = i + 1;
+    const name = document.createElement('div');
+    name.className = 'node-name';
+    name.textContent = node.name;
+
+    el.appendChild(orb);
+    el.appendChild(name);
+    nodesEl.appendChild(el);
+  });
+}
+
+function render() {
+  NODES.forEach(function (node) {
+    const el = document.getElementById('node-' + node.id);
+    el.className = 'node ' + getNodeState(node);
+  });
+
+  LINKS.forEach(function (link) {
+    const el = document.getElementById('link-' + link.id);
+    el.setAttribute('class', completed.has(link.from) && completed.has(link.to) ? 'link active' : 'link');
+  });
+
+  progressText.textContent = completed.size + ' / ' + NODES.length + ' 已点亮';
+  progressFill.style.width = (completed.size / NODES.length * 100) + '%';
+}
+
+nodesEl.addEventListener('click', function (e) {
+  const el = e.target.closest('.node');
+  if (!el) return;
+  const node = NODES.find(function (n) { return n.id === el.dataset.id; });
+  if (!node) return;
+
+  if (getNodeState(node) !== 'available') {
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+    return;
+  }
+
+  completed.add(node.id);
+  save();
+  render();
+
+  const orb = el.querySelector('.orb');
+  orb.classList.remove('pop');
+  void orb.offsetWidth;
+  orb.classList.add('pop');
+});
+
+// 逻辑画布固定尺寸，窄屏整体缩放，保证不横向溢出
+function fit() {
+  const avail = stageEl.clientWidth;
+  const scale = Math.min(1, avail / 1160);
+  canvas.style.transform = 'scale(' + scale + ')';
+  canvas.style.left = (avail > 1160 * scale ? (avail - 1160 * scale) / 2 : 0) + 'px';
+  stageEl.style.height = (800 * scale) + 'px';
+}
+
+build();
+render();
+fit();
+window.addEventListener('resize', fit);
+</script>
+</body>
+</html>
